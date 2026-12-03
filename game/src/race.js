@@ -5,7 +5,7 @@
 
 import { DRIVER_COLORS, DRIVER_NAMES, RACE } from './config.js';
 import { aiControl, collideCars, createCar, placeOnGrid, stepCar } from './cars.js';
-import { createRandom } from './rng.js';
+import { createRandom, formatTime } from './rng.js';
 
 export const PHASE_GRID = 'grid';
 export const PHASE_COUNTDOWN = 'countdown';
@@ -78,15 +78,15 @@ export function createRace(track, seed) {
     if (car.drifting) {
       spawnParticle(backX + sideX, backY + sideY, -car.vx * 0.12, -car.vy * 0.12, 0.55, 9, 'rgba(235,235,235,0.55)');
       spawnParticle(backX - sideX, backY - sideY, -car.vx * 0.12, -car.vy * 0.12, 0.55, 9, 'rgba(235,235,235,0.55)');
-      if (skids.length < MAX_SKIDS) {
-        skids.push({ x1: backX + sideX, y1: backY + sideY, x2: backX + sideX, y2: backY + sideY, age: 0 });
-        skids.push({ x1: backX - sideX, y1: backY - sideY, x2: backX - sideX, y2: backY - sideY, age: 0 });
-      }
-      // Extend the newest skid segments to the tyre's current spot.
-      for (let i = Math.max(0, skids.length - 2); i < skids.length; i += 1) {
-        skids[i].x2 = (i % 2 === 0 ? backX + sideX : backX - sideX);
-        skids[i].y2 = (i % 2 === 0 ? backY + sideY : backY - sideY);
-      }
+      // Ring buffer: at the cap the oldest marks go first, so the two
+      // segments this car just laid are always the newest two — and the
+      // extend pass below touches only this car's own fresh segments.
+      while (skids.length >= MAX_SKIDS) skids.shift();
+      const base = skids.length;
+      skids.push({ x1: backX + sideX, y1: backY + sideY, x2: backX + sideX, y2: backY + sideY, age: 0 });
+      skids.push({ x1: backX - sideX, y1: backY - sideY, x2: backX - sideX, y2: backY - sideY, age: 0 });
+      skids[base].x2 = backX + sideX; skids[base].y2 = backY + sideY;
+      skids[base + 1].x2 = backX - sideX; skids[base + 1].y2 = backY - sideY;
     }
     if (car.boostTimer > 0 || (car.isPlayer && car.speed > 200)) {
       spawnParticle(backX, backY, -car.vx * 0.2, -car.vy * 0.2, 0.28, 6, car.onBoost || car.boostTimer > 0 ? 'rgba(255,176,46,0.8)' : 'rgba(160,190,255,0.35)');
@@ -126,7 +126,7 @@ export function createRace(track, seed) {
     if (race.phase === PHASE_COUNTDOWN) {
       race.countdown -= dt;
       const count = Math.ceil(race.countdown);
-      if (count !== race.lastCount && count >= 0) { race.lastCount = count; events |= 1; }
+      if (count !== race.lastCount && count >= 1) { race.lastCount = count; events |= 1; }
       if (race.countdown <= 0) {
         race.phase = PHASE_RACING;
         race.time = 0;
@@ -143,7 +143,8 @@ export function createRace(track, seed) {
     const playerBefore = playerPosition();
 
     for (const car of cars) {
-      if (car.finished) continue;
+      // A rival who has finished keeps cruising the lap, never a statue on
+      // the racing line; only the player's finish ends the race (below).
       const control = car.isPlayer ? playerControl : aiControl(car, track, race.player, random);
       const carEvents = stepCar(car, track, dt, control, race.time);
       if (car.isPlayer) {
@@ -151,8 +152,12 @@ export function createRace(track, seed) {
         if (car.justCheckpoint && car.nextCheckpoint !== 1) { events |= 4; }
         if (car.justCheckpoint && car.nextCheckpoint === 1 && race.time > 5) {
           events |= 4;
-          race.message = car.lap > RACE.laps ? '' : `Lap ${Math.min(car.lap, RACE.laps)} — ${car.lastLap ? 'last lap ' : ''}`;
-          race.messageTimer = 1.4;
+          if (car.lap <= RACE.laps) {
+            race.message = car.lap === RACE.laps
+              ? `Final lap! Last lap ${formatTime(car.lastLap)}`
+              : `Lap ${car.lap} — last lap ${formatTime(car.lastLap)}`;
+            race.messageTimer = 1.4;
+          }
         }
       }
       carEffects(car, dt);
@@ -165,24 +170,27 @@ export function createRace(track, seed) {
       }
     }
 
-    // Finish: the player's race ends at the line after the final lap; the
-    // results table then fills with the rivals' real finish times, or with
-    // their progress if they are still running when the player finishes.
+    // Finish: mark every car that crossed after the final lap first, and
+    // only then snapshot the results — so a rival who finished in the very
+    // same step as the player is listed with their real time, not as a
+    // percentage. The player's finish is what ends the race.
+    let playerFinished = false;
     for (const car of cars) {
       if (!car.finished && car.lap > RACE.laps) {
         car.finished = true;
         car.finishTime = race.time;
-        if (car.isPlayer) {
-          race.phase = PHASE_FINISHED;
-          race.results = standings().map((c, i) => ({
-            place: i + 1, name: c.name, color: c.color,
-            time: c.finished ? c.finishTime : 0,
-            bestLap: c.bestLap,
-            progress: c.totalProgress,
-          }));
-          events |= 2;
-        }
+        if (car.isPlayer) playerFinished = true;
       }
+    }
+    if (playerFinished) {
+      race.phase = PHASE_FINISHED;
+      race.results = standings().map((c, i) => ({
+        place: i + 1, name: c.name, color: c.color,
+        time: c.finished ? c.finishTime : 0,
+        bestLap: c.bestLap,
+        progress: c.totalProgress,
+      }));
+      events |= 2;
     }
     const playerAfter = playerPosition();
     if (playerAfter < playerBefore && race.messageTimer <= 0) {
