@@ -10,7 +10,7 @@ export const STEP = 1 / 60;
 export const RACE = {
   laps: 3,
   rivals: 7,
-  countdownSeconds: 3.2,
+  countdownSeconds: 3.0,
   finishHoldSeconds: 999,
 };
 
