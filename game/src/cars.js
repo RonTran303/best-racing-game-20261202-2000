@@ -131,13 +131,14 @@ function updateProgress(car, track, raceTime) {
   else crossed = prev < cpFrac && frac >= cpFrac && frac - cpFrac < 0.2;
   if (crossed) {
     if (car.nextCheckpoint === 0) {
-      // Start line: a full lap, if the race clock is running.
+      // Start line: a full lap. This branch only runs after checkpoints
+      // 1..7 were passed in order, so the grid run-up crossing (which
+      // happens while nextCheckpoint is still 1) can never land here, and
+      // lapStart — set to 0 at GO — is a valid lap start, lap 1 included.
       if (raceTime > 0 && !car.finished) {
         const lapTime = raceTime - car.lapStart;
-        if (car.lapStart > 0 || car.lap > 1) {
-          car.lastLap = lapTime;
-          if (!car.bestLap || lapTime < car.bestLap) car.bestLap = lapTime;
-        }
+        car.lastLap = lapTime;
+        if (!car.bestLap || lapTime < car.bestLap) car.bestLap = lapTime;
         car.lap += 1;
         car.lapStart = raceTime;
       }
