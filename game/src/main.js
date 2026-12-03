@@ -50,7 +50,6 @@ if (shot) {
   const input = createInput(canvas);
   let screen = SCREEN_TITLE;
   let best = readBest();
-  if (best && !race.player.bestLap) race.player.bestLap = 0; // best lives in the HUD via results only
   let accumulator = 0;
   let last = performance.now();
 
@@ -84,9 +83,9 @@ if (shot) {
       else if (race.phase === PHASE_FINISHED) beginRace();
       else if (screen === SCREEN_PAUSED) screen = SCREEN_RACE;
     }
-    if ((actions & ACTION_PAUSE) && screen === SCREEN_RACE && race.phase !== PHASE_FINISHED) {
-      screen = screen === SCREEN_PAUSED ? SCREEN_RACE : SCREEN_PAUSED;
-      announce(screen === SCREEN_PAUSED ? 'Paused.' : 'Racing.');
+    if ((actions & ACTION_PAUSE) && race.phase !== PHASE_FINISHED) {
+      if (screen === SCREEN_RACE) { screen = SCREEN_PAUSED; announce('Paused.'); }
+      else if (screen === SCREEN_PAUSED) { screen = SCREEN_RACE; announce('Racing.'); }
     }
     if ((actions & ACTION_RESET) && screen === SCREEN_RACE) resetPlayerToTrack();
   }
