@@ -23,7 +23,7 @@ export function createRenderer(canvas, track) {
     for (let i = 0; i < 260 && scenery.length < 150; i += 1) {
       const x = 60 + random() * 2680;
       const y = 60 + random() * 1780;
-      if (track.nearest(x, y, -1).distance < 128) continue;
+      if (track.nearest(x, y, undefined).distance < 128) continue;
       scenery.push({ x, y, kind: random() < 0.72 ? 'tree' : 'tyres', size: 13 + random() * 15, shade: random() });
     }
   }
@@ -268,7 +268,7 @@ export function createRenderer(canvas, track) {
     panel(16, 16, 218, 96);
     text(`LAP ${Math.min(player.lap, RACE.laps)}/${RACE.laps}`, 30, 52, 30, PALETTE.hudText, 'left', 800);
     text(`POSITION  P${position} / ${race.cars.length}`, 30, 82, 19, PALETTE.accent, 'left', 700);
-    text(player.nextCheckpoint === 1 && player.lap > 1 ? 'Finish line next' : `Checkpoint ${player.nextCheckpoint}/8 next`, 30, 104, 13, PALETTE.hudMuted);
+    text(player.nextCheckpoint === 0 ? 'Finish line next' : `Checkpoint ${player.nextCheckpoint}/8 next`, 30, 104, 13, PALETTE.hudMuted);
 
     panel(492, 16, 296, 62);
     text(`TIME ${formatTime(race.time)}`, 640, 42, 20, PALETTE.hudText, 'center', 700);
@@ -297,7 +297,7 @@ export function createRenderer(canvas, track) {
 
   function drawCountdown(race) {
     const n = Math.ceil(race.countdown);
-    const label = race.countdown > 0.25 ? String(Math.max(1, n)) : 'GO!';
+    const label = race.countdown > 0.25 ? String(Math.min(3, Math.max(1, n))) : 'GO!';
     ctx.fillStyle = 'rgba(6,8,16,0.35)';
     ctx.fillRect(0, 0, VIEW.width, VIEW.height);
     text(label, VIEW.width / 2, 330, 130, PALETTE.accent, 'center', 800);
