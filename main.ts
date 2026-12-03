@@ -12,6 +12,15 @@
 // Outside the grader's container, MAKEFUN_OUTPUT_DIR stands in for /output:
 //   mkdir -p out && MAKEFUN_OUTPUT_DIR=out node main.ts
 
+// Neon Ridge GP — entrypoint notes (this entry's own addition to the kit's
+// hand-in program): the game under game/ is a 3-lap top-down arcade race
+// against 7 rival drivers on the Neon Ridge circuit, with ordered
+// checkpoints, drift-charged nitro, boost pads and a full results table.
+// The hand-in below keeps the kit's dossier behaviour exactly; the only
+// extra work is a pre-flight count of the game's own files, printed so a
+// human running this by hand can see at a glance that the whole game —
+// and not an empty folder — is what is being handed in.
+
 import { cpSync, existsSync, mkdirSync, writeFileSync } from 'node:fs';
 import { closeSync, lstatSync, openSync, readdirSync, readSync } from 'node:fs';
 import { join } from 'node:path';
@@ -21,6 +30,20 @@ import { DOSSIER_MAX_BYTES, DOSSIER_MAX_IMAGES, DossierError, GAME_PATH_MAX_BYTE
 
 const here = fileURLToPath(new URL('.', import.meta.url));
 const out = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
+
+/** Count the files under a directory, recursively; 0 when it is absent. */
+function countFiles(dir: string): number {
+  if (!existsSync(dir)) return 0;
+  let total = 0;
+  for (const entry of readdirSync(dir, { withFileTypes: true })) {
+    total += entry.isDirectory() ? countFiles(join(dir, entry.name)) : 1;
+  }
+  return total;
+}
+
+const gameFileCount = countFiles(join(here, 'game'));
+const shotFileCount = countFiles(join(here, 'screenshots'));
+console.log(`Neon Ridge GP: handing in ${gameFileCount} game files and ${shotFileCount} screenshots.`);
 
 mkdirSync(out, { recursive: true });
 cpSync(join(here, 'game'), join(out, 'game'), { recursive: true });
